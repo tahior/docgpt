@@ -4,7 +4,6 @@ ARG HOST
 ARG PORT
 
 ADD --chmod=755 https://astral.sh/uv/install.sh /install.sh
-ENV VIRTUAL_ENV=/usr/local
 
 ENV HOST=$HOST
 ENV PORT=$PORT
@@ -13,8 +12,8 @@ RUN /install.sh && rm /install.sh
 EXPOSE $PORT
 ADD . /code
 WORKDIR /code
-RUN /root/.cargo/bin/uv pip install --no-cache -e . && /root/.cargo/bin/uv pip install --no-cache -r /code/requirements.txt
+RUN /root/.cargo/bin/uv venv && /root/.cargo/bin/uv pip install -p /usr/local/bin/python --no-cache -e . && /root/.cargo/bin/uv pip install -p /usr/local/bin/python --no-cache -r /code/requirements.txt
 
-ENTRYPOINT ["python3"]
+ENTRYPOINT [".venv/bin/python"]
 CMD ["/code/docgpt/__main__.py"]
 

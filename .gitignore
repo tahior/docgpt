@@ -2,3 +2,4 @@ docgpt/__pycache__
 libdocgpt/__pycache__
 .idea
 libdocgpt/example.pdf
+.env
