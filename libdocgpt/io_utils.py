@@ -40,4 +40,3 @@ def read_binary(path: str) -> bytes:
 
 def pwd() -> str:
     return dirname(realpath(__file__))
-

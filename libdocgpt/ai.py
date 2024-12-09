@@ -3,9 +3,11 @@ import os
 from openai import AsyncClient
 from openai.types.chat import ChatCompletion
 
+from libdocgpt.html import html_to_text
+from libdocgpt.io_utils import pwd
 from libdocgpt.pdf import pdf_to_url
 
-SYSTEM_PROMPT = """
+CV_SYSTEM_PROMPT = """
 You will be provided with the content of a PDF page.
 Your goal is to extract and transform this content into a structured JSON format suitable for a resume (CV).
 
@@ -29,8 +31,31 @@ DO NOT include extraneous information or mention the format or position of the c
 Keep it concise but comprehensive, ensuring all relevant details are captured accurately.
 """
 
+JOB_SYSTEM_PROMPT = """
+You will be provided with the content of a document or job posting, which may be in PDF or HTML format.
+Your goal is to extract and transform this content into a structured JSON format suitable for a job description.
 
-async def convert_pdf_to_json(
+Identify and extract key sections commonly found in job descriptions, such as:
+- Job Title
+- Company Details (Name, Location, Culture, Website)
+- Description
+- Requirements (Skills, Qualifications, Experience)
+- Salary Information
+- Employment Type
+- Location
+- Benefits
+- Application Instructions
+- Meta Information (Posted Date, Expiry Date, Tags)
+
+If the content is in HTML format, ensure to parse and extract the textual information accurately, ignoring HTML tags and scripts.
+
+Ensure the JSON output is well-structured and is valid under this JSON schema:
+
+{"$schema":"http://json-schema.org/draft-07/schema#","title":"Job","type":"object","properties":{"title":{"type":"string","description":"Title of the job"},"company":{"type":"object","properties":{"name":{"type":"string","description":"Name of the company"},"url":{"type":"string","format":"uri","description":"Website of the company"},"location":{"type":"string","description":"Location of the company headquarters"},"culture":{"type":"string","description":"A brief overview of company culture and values"}},"required":["name"]},"category":{"type":"string","description":"Category or industry of the job (e.g., IT, Healthcare)"},"description":{"type":"string","description":"Detailed description of the job, including responsibilities and expectations"},"requirements":{"type":"object","properties":{"skills":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","description":"Name of the skill"},"level":{"type":"string","description":"Proficiency level required (e.g., beginner, intermediate, expert)"}},"required":["name"]}},"soft_skills":{"type":"array","items":{"type":"string","description":"List of required soft skills (e.g., communication, teamwork)"}},"qualifications":{"type":"array","items":{"type":"string","description":"List of academic or professional qualifications required"}},"experience":{"type":"object","properties":{"years":{"type":"integer","description":"Minimum years of experience required"},"type":{"type":"string","description":"Type of experience (e.g., industry or role-specific)"}},"required":["years"]},"technologies":{"type":"array","items":{"type":"string","description":"List of specific tools or technologies required"}},"languages":{"type":"array","items":{"type":"object","properties":{"language":{"type":"string","description":"Name of the language"},"fluency":{"type":"string","description":"Fluency required (e.g., conversational, professional)"}}}}}},"seniority_level":{"type":"string","description":"Seniority level of the position (e.g., junior, mid-level, senior, executive)"},"employment_type":{"type":"string","enum":["full-time","part-time","contract","internship","freelance","temporary"],"description":"Type of employment for the job"},"salary":{"type":"object","properties":{"range":{"type":"object","properties":{"min":{"type":"number","description":"Minimum salary"},"max":{"type":"number","description":"Maximum salary"},"currency":{"type":"string","description":"Currency of the salary (e.g., USD, EUR)"}},"required":["min","currency"]},"type":{"type":"string","description":"Type of salary (e.g., hourly, monthly, yearly)"}}},"location":{"type":"object","properties":{"address":{"type":"string","description":"Street address"},"city":{"type":"string","description":"City where the job is located"},"region":{"type":"string","description":"State or region"},"country":{"type":"string","description":"Country where the job is located"},"remote":{"type":"boolean","description":"Indicates if the job is remote"}},"required":["city","country"]},"work_schedule":{"type":"string","description":"Details about working hours or shift type (e.g., 9-5, night shifts, flexible)"},"visa_requirements":{"type":"object","properties":{"sponsorship_available":{"type":"boolean","description":"Whether visa sponsorship is available"},"work_permit_required":{"type":"boolean","description":"Whether a work permit is required"}}},"benefits":{"type":"array","items":{"type":"string","description":"List of benefits provided (e.g., health insurance, flexible hours)"}},"application":{"type":"object","properties":{"url":{"type":"string","format":"uri","description":"URL for job applications"},"email":{"type":"string","format":"email","description":"Email address for job applications"},"instructions":{"type":"string","description":"Additional application instructions"},"screening_questions":{"type":"array","items":{"type":"string","description":"Pre-defined screening questions for applicants"}}}},"meta":{"type":"object","properties":{"posted_date":{"type":"string","format":"date","description":"Date when the job was posted"},"expiry_date":{"type":"string","format":"date","description":"Date when the job posting expires"},"tags":{"type":"array","items":{"type":"string","description":"Tags associated with the job for categorization"}}}}},"required":["title","company","description","location","employment_type"]}
+"""
+
+
+async def convert_pdf_to_cv_json(
         pdf_bytes: bytes,
         client: AsyncClient,
 ) -> ChatCompletion:
@@ -38,7 +63,7 @@ async def convert_pdf_to_json(
         messages=[
             {
                 "role": "system",
-                "content": SYSTEM_PROMPT
+                "content": CV_SYSTEM_PROMPT
             },
             {
                 "role": "user",
@@ -57,6 +82,57 @@ async def convert_pdf_to_json(
         response_format={"type": "json_object"}
     )
 
+
+async def convert_pdf_to_job_json(
+        pdf_bytes: bytes,
+        client: AsyncClient,
+) -> ChatCompletion:
+    return await client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": JOB_SYSTEM_PROMPT
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": pdf_to_url(pdf_bytes),
+                            "detail": "auto",
+                        },
+                    },
+                ],
+            }
+        ],
+        model="gpt-4o",
+        response_format={"type": "json_object"}
+    )
+
+
+
+
+
+async def convert_html_to_job_json(
+        html_content: str,
+        client: AsyncClient,
+) -> ChatCompletion:
+    text_content = html_to_text(html_content)
+    return await client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": JOB_SYSTEM_PROMPT
+            },
+            {
+                "role": "user",
+                "content": text_content
+            }
+        ],
+        model="gpt-4",
+        response_format={"type": "json_object"}
+    )
 
 def sanitize_filename(filename):
     return (
@@ -78,8 +154,8 @@ if __name__ == '__main__':
 
     async def main():
         client = AsyncClient(api_key=key)
-        pdf_bytes = open("example.pdf", "rb").read()
-        response = await convert_pdf_to_json(
+        pdf_bytes = open(f"{pwd()}/../assets/example.pdf", "rb").read()
+        response = await convert_pdf_to_cv_json(
             pdf_bytes=pdf_bytes,
             client=client,
         )
