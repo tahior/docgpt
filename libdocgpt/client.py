@@ -37,12 +37,11 @@ if __name__ == '__main__':
             timeout=120,
         )
 
-        response = await call_post_jobs_conversions(
+        response = await call_post_cv_conversions(
             client,
-            file=stdin.read(),
+            file=stdin.buffer.read(),
         )
-
-        content = response.json()
+        content = response.json().get("choices")[0].get("message").get("content")
         print(content)
 
     run(main())
