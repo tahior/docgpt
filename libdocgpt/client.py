@@ -1,5 +1,6 @@
+from json import dump
+
 from httpx import AsyncClient
-from orjson.orjson import dumps
 
 
 async def call_post_cv_conversions(
@@ -17,13 +18,14 @@ async def call_post_jobs_conversions(
         client: AsyncClient,
         file: str,
         basic_url: str = "http://localhost:1337",
-        content_type="text/html"
+        content_type="html"
 ):
+    if content_type not in ("html", "pdf"):
+        raise ValueError(f"content_type must be either 'html' or 'pdf', not {content_type}")
+
     return await client.post(
-        f"{basic_url}/conversions/jobs",
-        files=[
-            ("file", ("job_posting" + (".html" if content_type else ".pdf"), file, content_type))
-        ],
+        f"{basic_url}/conversions/jobs/{content_type}",
+        files={"file": file}
     )
 
 
@@ -37,11 +39,12 @@ if __name__ == '__main__':
             timeout=120,
         )
 
-        response = await call_post_cv_conversions(
+        response = await call_post_jobs_conversions(
             client,
-            file=stdin.buffer.read(),
+            file=stdin.read(),
         )
-        content = response.json().get("choices")[0].get("message").get("content")
-        print(content)
+        content = response.json()
+        dump(content, stdout)
+
 
     run(main())

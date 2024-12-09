@@ -3,7 +3,6 @@ import os
 from fastapi import FastAPI
 from openai import AsyncClient
 from uvicorn import run
-
 from libdocgpt.routes import register_routes
 
 

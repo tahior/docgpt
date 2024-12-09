@@ -130,7 +130,7 @@ async def convert_html_to_job_json(
                 "content": text_content
             }
         ],
-        model="gpt-4",
+        model="gpt-4o",
         response_format={"type": "json_object"}
     )
 
