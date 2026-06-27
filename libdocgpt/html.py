@@ -1,4 +1,4 @@
-from bs4 import BeautifulSoup
+from selectolax.parser import HTMLParser
 
 
 async def url_to_html(url: str) -> str:
@@ -44,11 +44,10 @@ def html_to_text(html_content: str) -> str:
     Returns:
         str: The extracted plain text.
     """
-    soup = BeautifulSoup(html_content, "html.parser")
-    # Remove script and style elements
-    for script_or_style in soup(["script", "style"]):
+    tree = HTMLParser(html_content)
+    for script_or_style in tree.css("script, style"):
         script_or_style.decompose()
-    text = soup.get_text(separator="\n")
+    text = tree.text(separator="\n")
     # Collapse multiple newlines into a single newline
     lines = (line.strip() for line in text.splitlines())
     chunks = (phrase.strip() for line in lines for phrase in line.split("  "))
